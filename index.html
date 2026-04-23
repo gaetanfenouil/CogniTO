@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <meta name="theme-color" content="#040d18"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="Cognito"/>
+  <link rel="manifest" href="/manifest.json"/>
+  <link rel="apple-touch-icon" href="/icon.png"/>
+  <title>Cognito</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:       #040d18;
+      --bg2:      #081528;
+      --surface:  rgba(255,255,255,0.04);
+      --border:   rgba(255,255,255,0.08);
+      --sky:      #0ea5e9;
+      --indigo:   #6366f1;
+      --green:    #22c55e;
+      --red:      #ef4444;
+      --amber:    #f59e0b;
+      --text:     #e2e8f0;
+      --muted:    #475569;
+      --muted2:   #1e3a5f;
+    }
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+    html { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+    body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100dvh; overscroll-behavior: none; -webkit-font-smoothing: antialiased; }
+    h1,h2,h3 { font-family: 'Syne', sans-serif; }
+    button { font-family: inherit; cursor: pointer; border: none; background: none; }
+    input  { font-family: inherit; }
+    img    { display: block; }
+    ::-webkit-scrollbar { display: none; }
+    * { scrollbar-width: none; }
+
+    /* ── Layout ── */
+    .screen { display: none; flex-direction: column; min-height: 100dvh; }
+    .screen.active { display: flex; }
+
+    /* ── Glass card ── */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; }
+
+    /* ── Gradient text ── */
+    .grad { background: linear-gradient(135deg, var(--sky), var(--indigo)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+
+    /* ── Buttons ── */
+    .btn-primary { background: linear-gradient(135deg, var(--sky), var(--indigo)); color: white; font-weight: 700; border-radius: 16px; padding: 14px 24px; transition: opacity .15s, transform .1s; font-size: 15px; box-shadow: 0 8px 32px rgba(14,165,233,0.25); }
+    .btn-primary:active { transform: scale(0.97); opacity: .9; }
+    .btn-primary:disabled { opacity: .4; }
+    .btn-ghost  { background: var(--surface); border: 1px solid var(--border); color: var(--text); font-weight: 600; border-radius: 14px; padding: 12px 20px; transition: background .15s, transform .1s; }
+    .btn-ghost:active { transform: scale(0.97); background: rgba(255,255,255,0.07); }
+
+    /* ── Input ── */
+    .input { background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: 14px; padding: 13px 16px; color: var(--text); font-size: 14px; width: 100%; outline: none; transition: border-color .2s; }
+    .input:focus { border-color: rgba(14,165,233,0.55); }
+    .input::placeholder { color: var(--muted); }
+    .label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 7px; display: block; }
+
+    /* ── Tag pill ── */
+    .tag { display: inline-flex; align-items: center; gap: 5px; padding: 7px 13px; border-radius: 12px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .15s; border: 1px solid var(--border); background: var(--surface); color: var(--muted); }
+    .tag.active { background: linear-gradient(135deg,rgba(14,165,233,.18),rgba(99,102,241,.18)); border-color: rgba(14,165,233,.45); color: #7dd3fc; }
+    .tag-bar { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; flex-wrap: nowrap; }
+
+    /* ── Sticky header ── */
+    .sticky-header { position: sticky; top: 0; z-index: 10; padding: 18px 20px 12px; background: rgba(4,13,24,.88); backdrop-filter: blur(16px); border-bottom: 1px solid rgba(255,255,255,0.05); }
+
+    /* ── Score ring ── */
+    .score-ring { position: absolute; bottom: -3px; right: -3px; pointer-events: none; }
+
+    /* ── Avatar ── */
+    .avatar { border-radius: 50%; object-fit: cover; background: var(--bg2); }
+
+    /* ── Overlay ── */
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.78); backdrop-filter: blur(14px); z-index: 50; display: flex; align-items: flex-end; justify-content: center; padding: 16px; opacity: 0; pointer-events: none; transition: opacity .25s; }
+    .overlay.open { opacity: 1; pointer-events: auto; }
+    @media (min-height: 700px) { .overlay { align-items: center; } }
+    .sheet { background: #0a1628; border: 1px solid rgba(255,255,255,0.09); border-radius: 24px; width: 100%; max-width: 440px; overflow: hidden; transform: translateY(30px); transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+    .overlay.open .sheet { transform: translateY(0); }
+
+    /* ── Quiz feedback popup ── */
+    #feedback-popup {
+      position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%) translateY(20px);
+      z-index: 60; min-width: 260px; max-width: 340px;
+      border-radius: 20px; padding: 14px 18px;
+      display: flex; align-items: center; gap: 14px;
+      opacity: 0; pointer-events: none;
+      transition: opacity .2s, transform .25s cubic-bezier(.34,1.56,.64,1);
+      box-shadow: 0 16px 48px rgba(0,0,0,.5);
+    }
+    #feedback-popup.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    #feedback-popup.correct { background: rgba(34,197,94,.12); border: 1px solid rgba(34,197,94,.35); }
+    #feedback-popup.wrong   { background: rgba(239,68,68,.12);  border: 1px solid rgba(239,68,68,.35); }
+    #feedback-popup .fb-icon { font-size: 26px; flex-shrink: 0; }
+    #feedback-popup .fb-name { font-family: 'Syne',sans-serif; font-size: 15px; font-weight: 700; }
+    #feedback-popup .fb-sub  { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* ── Animations ── */
+    @keyframes fadeUp   { from { opacity:0; transform: translateY(14px); } to { opacity:1; transform: translateY(0); } }
+    @keyframes popIn    { from { opacity:0; transform: scale(.88); } to { opacity:1; transform: scale(1); } }
+    @keyframes spin     { to { transform: rotate(360deg); } }
+    .fade-up   { animation: fadeUp .35s ease forwards; }
+    .pop-in    { animation: popIn .3s cubic-bezier(.34,1.56,.64,1) forwards; }
+    .spinner   { width: 32px; height: 32px; border: 2.5px solid var(--sky); border-top-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+
+    /* ── Crop area ── */
+    #crop-container { position: relative; overflow: hidden; cursor: crosshair; touch-action: none; border-radius: 16px; }
+    #crop-overlay   { position: absolute; inset: 0; background: rgba(0,0,0,.55); pointer-events: none; }
+    #crop-circle    { position: absolute; border: 2.5px solid white; border-radius: 50%; box-shadow: 0 0 0 9999px rgba(0,0,0,.55); pointer-events: none; }
+
+    /* ── People grid ── */
+    .people-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 12px 20px 120px; }
+    .person-card { border-radius: 20px; padding: 12px 8px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; position: relative; background: var(--surface); border: 1px solid var(--border); }
+    .person-card .del-btn { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%; background: rgba(239,68,68,.18); display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .15s; }
+    .person-card:hover .del-btn, .person-card:focus-within .del-btn { opacity: 1; }
+
+    /* ── Stats row ── */
+    .stats-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; padding: 12px 20px 4px; }
+    .stat-box  { border-radius: 16px; padding: 10px 8px; text-align: center; background: var(--surface); border: 1px solid var(--border); }
+    .stat-val  { font-family: 'Syne',sans-serif; font-size: 20px; font-weight: 800; }
+    .stat-lbl  { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    /* ── Quiz choice buttons ── */
+    .choice-btn { border-radius: 18px; padding: 14px 16px; font-size: 14px; font-weight: 600; text-align: center; transition: all .15s; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+    .choice-btn:active:not(:disabled) { transform: scale(.97); }
+    .choice-btn.correct  { background: rgba(34,197,94,.1);  border-color: rgba(34,197,94,.5); color: #86efac; }
+    .choice-btn.wrong    { background: rgba(239,68,68,.1);  border-color: rgba(239,68,68,.5); color: #fca5a5; }
+    .choice-btn.dimmed   { background: rgba(255,255,255,.01); border-color: rgba(255,255,255,.03); color: #1e293b; }
+
+    .photo-choice { border-radius: 18px; overflow: hidden; aspect-ratio: 1; cursor: pointer; transition: all .2s; border: 3px solid transparent; }
+    .photo-choice img { width: 100%; height: 100%; object-fit: cover; }
+    .photo-choice.correct { border-color: var(--green); box-shadow: 0 0 20px rgba(34,197,94,.3); }
+    .photo-choice.wrong   { border-color: var(--red); }
+    .photo-choice.dimmed  { opacity: .22; }
+
+    /* ── Progress bar ── */
+    .prog-bar { height: 3px; border-radius: 99px; background: rgba(255,255,255,.06); overflow: hidden; }
+    .prog-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--sky), var(--indigo)); transition: width .6s ease; }
+
+    /* ── iCloud banner ── */
+    .cloud-bar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 14px; font-size: 13px; background: rgba(14,165,233,.07); border: 1px solid rgba(14,165,233,.18); color: #7dd3fc; }
+
+    /* ── Empty state ── */
+    .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px 24px; gap: 16px; text-align: center; }
+    .empty svg { color: #0f2540; }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     SCREEN: HOME
+════════════════════════════════════════════════════════════════════════════ -->
+<div id="screen-home" class="screen active">
+
+  <!-- Header -->
+  <div class="sticky-header">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="width:36px;height:36px;border-radius:12px;background:linear-gradient(135deg,#0ea5e9,#6366f1);display:flex;align-items:center;justify-content:center;box-shadow:0 0 20px rgba(14,165,233,.35)">
+          <svg width="20" height="20" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+            <path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+          </svg>
+        </div>
+        <h1 style="font-size:22px;letter-spacing:-.04em" class="grad">Cognito</h1>
+      </div>
+      <button onclick="showScreen('settings')" style="color:var(--muted);padding:6px" title="Paramètres">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+        </svg>
+      </button>
+    </div>
+    <div class="tag-bar" id="home-tag-bar"></div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row" id="home-stats"></div>
+
+  <!-- People grid -->
+  <div class="people-grid" id="people-grid"></div>
+
+  <!-- FAB -->
+  <div style="position:fixed;bottom:24px;inset-inline:0;display:flex;justify-content:center;gap:12px;padding:0 20px;z-index:20">
+    <button class="btn-ghost" onclick="openAddModal()" style="display:flex;align-items:center;gap:8px;flex:0 0 auto">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+      Ajouter
+    </button>
+    <button class="btn-primary" id="play-btn" onclick="showScreen('quiz-setup')" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      Jouer
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     SCREEN: QUIZ SETUP
+════════════════════════════════════════════════════════════════════════════ -->
+<div id="screen-quiz-setup" class="screen" style="background:var(--bg)">
+  <div class="sticky-header" style="display:flex;align-items:center;gap:12px">
+    <button onclick="showScreen('home')" style="color:var(--muted)">
+      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+    </button>
+    <h2 style="font-size:18px;letter-spacing:-.03em">Configurer le quiz</h2>
+  </div>
+  <div style="padding:20px;display:flex;flex-direction:column;gap:22px;max-width:440px;margin:0 auto;width:100%;padding-bottom:40px">
+
+    <!-- Count -->
+    <div id="qs-count" class="card" style="display:flex;align-items:center;gap:14px;padding:16px"></div>
+
+    <!-- Playlist -->
+    <div>
+      <p class="label">Playlist</p>
+      <div class="tag-bar" id="qs-tag-bar"></div>
+    </div>
+
+    <!-- Mode -->
+    <div>
+      <p class="label">Mode</p>
+      <div style="display:flex;flex-direction:column;gap:8px" id="qs-modes"></div>
+    </div>
+
+    <!-- Difficulty -->
+    <div>
+      <p class="label">Difficulté</p>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px" id="qs-diffs"></div>
+    </div>
+
+    <button class="btn-primary" id="qs-start-btn" onclick="startQuiz()" style="width:100%;margin-top:4px">C'est parti →</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     SCREEN: QUIZ PLAY
+════════════════════════════════════════════════════════════════════════════ -->
+<div id="screen-quiz-play" class="screen" style="background:var(--bg);flex-direction:column">
+  <!-- Top bar -->
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px">
+    <button onclick="showScreen('quiz-setup')" style="width:36px;height:36px;border-radius:12px;background:var(--surface);display:flex;align-items:center;justify-content:center;color:var(--muted)">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+    </button>
+    <div style="display:flex;align-items:center;gap:12px;font-size:14px">
+      <span id="qp-streak" style="color:var(--amber);font-weight:700;display:none"></span>
+      <div style="display:flex;align-items:center;gap:5px;padding:6px 12px;border-radius:99px;background:var(--surface)">
+        <span id="qp-correct" style="color:var(--green)">0</span>
+        <span style="color:#0f2540">/</span>
+        <span id="qp-total"   style="color:var(--muted)">0</span>
+        <span id="qp-pct"     style="color:#334155;font-size:12px;margin-left:2px"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Question area -->
+  <div id="qp-question" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 20px;gap:28px"></div>
+
+  <!-- Progress bar -->
+  <div style="padding:0 20px 32px">
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:#1e3a5f;margin-bottom:6px">
+      <span>Score</span><span id="qp-score-pct">0%</span>
+    </div>
+    <div class="prog-bar"><div class="prog-fill" id="qp-prog-fill" style="width:0%"></div></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     SCREEN: SETTINGS
+════════════════════════════════════════════════════════════════════════════ -->
+<div id="screen-settings" class="screen" style="background:var(--bg)">
+  <div class="sticky-header" style="display:flex;align-items:center;gap:12px">
+    <button onclick="showScreen('home')" style="color:var(--muted)">
+      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+    </button>
+    <h2 style="font-size:18px;letter-spacing:-.03em">Paramètres & Sauvegarde</h2>
+  </div>
+  <div style="padding:20px;display:flex;flex-direction:column;gap:16px;max-width:440px;margin:0 auto;width:100%">
+
+    <!-- iCloud sync card -->
+    <div class="card" style="padding:18px;display:flex;flex-direction:column;gap:14px">
+
+      <!-- Header -->
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="width:36px;height:36px;border-radius:10px;background:rgba(14,165,233,.12);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+          <svg width="18" height="18" fill="none" stroke="#0ea5e9" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/></svg>
+        </div>
+        <div>
+          <div style="font-weight:700;font-size:14px;color:var(--text)">Sync iCloud Drive</div>
+          <div id="sync-file-label" style="font-size:11px;color:var(--muted);margin-top:1px">Aucun fichier lié</div>
+        </div>
+        <div id="sync-dot" style="margin-left:auto;width:8px;height:8px;border-radius:50%;background:#334155;flex-shrink:0"></div>
+      </div>
+
+      <!-- Mac mode: File System Access API (auto-overwrite) -->
+      <div id="mac-sync-zone">
+        <div id="mac-no-file" style="display:flex;flex-direction:column;gap:10px">
+          <p style="font-size:12px;color:var(--muted);line-height:1.6;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:12px;padding:12px">
+            <strong style="color:#7dd3fc">Sur Mac</strong> — Liez un fichier iCloud Drive une fois.<br>
+            Ensuite, <strong style="color:var(--text)">Sauvegarder</strong> l'écrase directement, sans dialogue.
+          </p>
+          <button class="btn-primary" onclick="macLinkFile()" style="width:100%;font-size:14px">
+            🔗 Lier un fichier iCloud Drive
+          </button>
+        </div>
+        <div id="mac-has-file" style="display:none;flex-direction:column;gap:8px">
+          <div style="display:flex;gap:8px">
+            <button class="btn-primary" onclick="macSave()" style="flex:1;font-size:14px">
+              ☁️ Sauvegarder
+            </button>
+            <button class="btn-ghost" onclick="macLoad()" style="flex:1;font-size:14px">
+              ⬇️ Charger
+            </button>
+          </div>
+          <button onclick="macUnlink()" style="font-size:11px;color:var(--muted);text-align:center;padding:4px;background:none;border:none;cursor:pointer;text-decoration:underline">
+            Changer de fichier
+          </button>
+        </div>
+      </div>
+
+      <!-- Divider -->
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="flex:1;height:1px;background:var(--border)"></div>
+        <span style="font-size:11px;color:#1e3a5f">ou</span>
+        <div style="flex:1;height:1px;background:var(--border)"></div>
+      </div>
+
+      <!-- iPhone / fallback mode -->
+      <div>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.5">
+          <strong style="color:#7dd3fc">Sur iPhone</strong> — Exportez vers <em>iCloud Drive → Cognito</em>,<br>
+          rechargez sur l'autre appareil via Importer.
+        </p>
+        <div style="display:flex;gap:8px">
+          <button class="btn-ghost" onclick="exportFallback()" style="flex:1;font-size:13px;padding:11px">
+            ⬆️ Exporter
+          </button>
+          <button class="btn-ghost" onclick="document.getElementById('import-file').click()" style="flex:1;font-size:13px;padding:11px">
+            ⬇️ Importer
+          </button>
+          <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)"/>
+        </div>
+      </div>
+
+      <div id="sync-status" style="font-size:12px;color:var(--green);display:none;text-align:center;padding:4px 0;border-radius:8px;background:rgba(34,197,94,.07)"></div>
+    </div>
+
+    <!-- Stats -->
+    <div class="card" style="padding:16px">
+      <p class="label" style="margin-bottom:12px">Statistiques globales</p>
+      <div id="settings-stats" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"></div>
+    </div>
+
+    <!-- Danger zone -->
+    <div class="card" style="padding:16px;border-color:rgba(239,68,68,.2)">
+      <p class="label" style="margin-bottom:12px;color:rgba(239,68,68,.6)">Zone dangereuse</p>
+      <button onclick="resetAll()" class="btn-ghost" style="width:100%;color:#f87171;border-color:rgba(239,68,68,.25)">
+        Effacer toutes les données
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     MODAL: ADD PERSON
+════════════════════════════════════════════════════════════════════════════ -->
+<div class="overlay" id="add-modal">
+  <div class="sheet">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:18px 20px 14px;border-bottom:1px solid var(--border)">
+      <h3 style="font-size:16px;letter-spacing:-.02em">Nouveau contact</h3>
+      <button onclick="closeAddModal()" style="color:var(--muted)">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div style="padding:18px 20px;display:flex;flex-direction:column;gap:14px;max-height:76vh;overflow-y:auto" id="add-form-body">
+
+      <!-- Crop step (hidden initially) -->
+      <div id="crop-step" style="display:none;flex-direction:column;gap:12px">
+        <p style="font-size:13px;color:var(--muted);text-align:center">Glissez pour repositionner · Pincez pour zoomer</p>
+        <div id="crop-container">
+          <img id="crop-img" style="display:block;max-width:100%;max-height:300px;border-radius:16px"/>
+          <div id="crop-overlay"></div>
+          <div id="crop-circle"></div>
+        </div>
+        <div style="display:flex;gap:10px">
+          <button class="btn-ghost" onclick="cancelCrop()" style="flex:1">Retour</button>
+          <button class="btn-primary" onclick="confirmCrop()" style="flex:1">Valider</button>
+        </div>
+      </div>
+
+      <!-- Form step -->
+      <div id="form-step" style="display:flex;flex-direction:column;gap:14px">
+        <!-- Photo -->
+        <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+          <label for="photo-input" style="cursor:pointer">
+            <div id="photo-preview" style="width:88px;height:88px;border-radius:50%;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(14,165,233,.08);border:2px dashed rgba(14,165,233,.4);transition:opacity .15s">
+              <svg width="28" height="28" fill="none" stroke="#0ea5e9" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              <span style="font-size:11px;color:#0ea5e9;margin-top:4px">Photo *</span>
+            </div>
+          </label>
+          <input type="file" id="photo-input" accept="image/*" style="display:none" onchange="handlePhotoSelect(event)"/>
+          <span id="photo-hint" style="font-size:11px;color:var(--muted)">Requis</span>
+        </div>
+
+        <div><label class="label">Prénom *</label><input class="input" id="inp-firstname" placeholder="Sophie"/></div>
+        <div><label class="label">Nom *</label><input class="input" id="inp-lastname" placeholder="Marchand"/></div>
+        <div><label class="label">Poste</label><input class="input" id="inp-job" placeholder="DRH"/></div>
+        <div><label class="label">Entreprise</label><input class="input" id="inp-company" placeholder="Capgemini"/></div>
+
+        <!-- Playlists -->
+        <div>
+          <label class="label">Playlists</label>
+          <div style="display:flex;flex-wrap:wrap;gap:8px" id="tag-picker"></div>
+          <div id="new-tag-row" style="display:none;margin-top:10px;display:none;align-items:center;gap:8px">
+            <input class="input" id="new-tag-input" placeholder="Nom de la playlist…" style="flex:1"
+              onkeydown="if(event.key==='Enter')createTag();if(event.key==='Escape')hideNewTag()"/>
+            <button onclick="createTag()" class="btn-primary" style="padding:10px 14px;font-size:13px;flex-shrink:0">Créer</button>
+            <button onclick="hideNewTag()" class="btn-ghost" style="padding:10px 12px;font-size:13px;flex-shrink:0">✕</button>
+          </div>
+        </div>
+
+        <button class="btn-primary" id="save-btn" onclick="savePerson()" style="width:100%;margin-top:4px" disabled>Sauvegarder</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     MODAL: CONFIRM DELETE
+════════════════════════════════════════════════════════════════════════════ -->
+<div class="overlay" id="delete-modal">
+  <div class="sheet" style="padding:24px;text-align:center;display:flex;flex-direction:column;gap:16px;align-items:center">
+    <img id="del-photo" class="avatar" style="width:64px;height:64px"/>
+    <p style="font-weight:700;font-size:16px" id="del-name"></p>
+    <p style="font-size:13px;color:var(--muted)">Cette action est irréversible.</p>
+    <div style="display:flex;gap:12px;width:100%">
+      <button class="btn-ghost" onclick="closeDeleteModal()" style="flex:1">Annuler</button>
+      <button onclick="confirmDelete()" style="flex:1;padding:13px;border-radius:14px;font-weight:700;color:#f87171;background:rgba(239,68,68,.14);border:1px solid rgba(239,68,68,.28)">Supprimer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     QUIZ FEEDBACK POPUP
+════════════════════════════════════════════════════════════════════════════ -->
+<div id="feedback-popup">
+  <div class="fb-icon" id="fb-icon"></div>
+  <img id="fb-photo" class="avatar" style="width:44px;height:44px;flex-shrink:0"/>
+  <div>
+    <div class="fb-name" id="fb-name"></div>
+    <div class="fb-sub"  id="fb-sub"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+//  STATE & STORAGE
+// ═══════════════════════════════════════════════════════════════════════════
+const STORAGE_KEY = 'cognito_v2';
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : { people: [] };
+  } catch { return { people: [] }; }
+}
+
+function saveData(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+let DB = loadData();
+let people = DB.people;
+
+function _persistLocal() {
+  DB.people = people;
+  saveData(DB);
+}
+
+function persist() {
+  _persistLocal();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════════════════════════════════════════
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + name).classList.add('active');
+  if (name === 'home')       renderHome();
+  if (name === 'quiz-setup') renderQuizSetup();
+  if (name === 'settings')   { renderSettings(); initSyncUI(); }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  HOME
+// ═══════════════════════════════════════════════════════════════════════════
+let homeActiveTag = 'all';
+
+function renderHome() {
+  const allTags = getTagList();
+
+  // Tag bar
+  const bar = document.getElementById('home-tag-bar');
+  bar.innerHTML = ['all', ...allTags].map(t => `
+    <button class="tag ${homeActiveTag === t ? 'active' : ''}"
+      onclick="homeActiveTag='${t}';renderHome()">
+      ${t === 'all' ? '✦ Tous' : t}
+    </button>`).join('');
+
+  // Stats
+  const now = Date.now();
+  const wellKnown = people.filter(p => (p.score||0) >= 70).length;
+  const toReview  = people.filter(p => (p.nextReview||0) <= now).length;
+  document.getElementById('home-stats').innerHTML = [
+    { v: people.length, l: 'Contacts',  c: '#0ea5e9' },
+    { v: wellKnown,     l: 'Maîtrisés', c: '#22c55e' },
+    { v: toReview,      l: 'À revoir',  c: '#f59e0b' },
+  ].map(({ v, l, c }) => `
+    <div class="stat-box">
+      <div class="stat-val" style="color:${c}">${v}</div>
+      <div class="stat-lbl">${l}</div>
+    </div>`).join('');
+
+  // Grid
+  const filtered = homeActiveTag === 'all' ? people : people.filter(p => (p.tags||[]).includes(homeActiveTag));
+  const grid = document.getElementById('people-grid');
+
+  if (people.length === 0) {
+    grid.innerHTML = `<div class="empty" style="grid-column:1/-1">
+      <svg width="64" height="64" fill="none" stroke="currentColor" stroke-width="1" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+      </svg>
+      <p style="color:var(--muted);font-size:14px">Aucun contact.<br>Ajoutez votre premier !</p>
+    </div>`;
+  } else {
+    grid.innerHTML = filtered.map(p => {
+      const score = Math.round(p.score || 0);
+      const col = score >= 70 ? '#22c55e' : score >= 40 ? '#f59e0b' : '#ef4444';
+      const r = 20; const circ = 2 * Math.PI * r;
+      const dash = circ * (1 - score / 100);
+      return `<div class="person-card">
+        <button class="del-btn" onclick="openDeleteModal('${p.id}')">
+          <svg width="10" height="10" fill="none" stroke="#f87171" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+        <div style="position:relative">
+          <img src="${p.photo}" class="avatar" style="width:60px;height:60px"/>
+          <svg class="score-ring" width="50" height="50">
+            <circle cx="25" cy="25" r="${r}" fill="#081528" stroke="#1e293b" stroke-width="2.5"/>
+            <circle cx="25" cy="25" r="${r}" fill="none" stroke="${col}" stroke-width="2.5"
+              stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${dash.toFixed(2)}"
+              stroke-linecap="round" transform="rotate(-90 25 25)"/>
+            <text x="25" y="29" text-anchor="middle" fill="${col}" font-size="8.5" font-weight="700">${score}%</text>
+          </svg>
+        </div>
+        <div style="text-align:center;width:100%">
+          <div style="font-size:12px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.firstName}</div>
+          <div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.lastName}</div>
+          ${p.company ? `<div style="font-size:10px;color:#0ea5e9;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.company}</div>` : ''}
+        </div>
+      </div>`;
+    }).join('') + `
+    <button class="person-card" onclick="openAddModal()" style="justify-content:center;min-height:120px;border-style:dashed;border-color:rgba(14,165,233,.25);background:rgba(14,165,233,.04);cursor:pointer">
+      <div style="width:40px;height:40px;border-radius:50%;background:rgba(14,165,233,.1);display:flex;align-items:center;justify-content:center;color:#0ea5e9">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+      </div>
+      <span style="font-size:12px;font-weight:600;color:#0ea5e9">Ajouter</span>
+    </button>`;
+  }
+
+  // Play button state
+  document.getElementById('play-btn').disabled = people.length < 2;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  ADD PERSON MODAL
+// ═══════════════════════════════════════════════════════════════════════════
+let pendingPhoto = null;   // base64 final (after crop)
+let cropRawSrc   = null;   // raw file data url
+let cropState    = { x: 0, y: 0, size: 0 };
+let selectedTags = [];
+let pendingDeleteId = null;
+
+function openAddModal() {
+  pendingPhoto = null; cropRawSrc = null; selectedTags = [];
+  document.getElementById('inp-firstname').value = '';
+  document.getElementById('inp-lastname').value  = '';
+  document.getElementById('inp-job').value       = '';
+  document.getElementById('inp-company').value   = '';
+  document.getElementById('photo-hint').textContent = 'Requis';
+  document.getElementById('photo-hint').style.color = 'var(--muted)';
+  resetPhotoPreview();
+  showFormStep();
+  renderTagPicker();
+  document.getElementById('save-btn').disabled = true;
+  document.getElementById('add-modal').classList.add('open');
+}
+
+function closeAddModal() { document.getElementById('add-modal').classList.remove('open'); }
+
+function resetPhotoPreview() {
+  document.getElementById('photo-preview').innerHTML = `
+    <svg width="28" height="28" fill="none" stroke="#0ea5e9" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+    <span style="font-size:11px;color:#0ea5e9;margin-top:4px">Photo *</span>`;
+}
+
+function checkSaveReady() {
+  const ok = pendingPhoto && document.getElementById('inp-firstname').value.trim() && document.getElementById('inp-lastname').value.trim();
+  document.getElementById('save-btn').disabled = !ok;
+}
+
+document.getElementById('inp-firstname').addEventListener('input', checkSaveReady);
+document.getElementById('inp-lastname').addEventListener('input', checkSaveReady);
+
+// ── Crop ──────────────────────────────────────────────────────────────────
+function handlePhotoSelect(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => { cropRawSrc = ev.target.result; showCropStep(cropRawSrc); };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+}
+
+function showCropStep(src) {
+  document.getElementById('form-step').style.display = 'none';
+  const cs = document.getElementById('crop-step');
+  cs.style.display = 'flex';
+  const img = document.getElementById('crop-img');
+  img.onload = initCrop;
+  img.src = src;
+}
+
+function showFormStep() {
+  document.getElementById('crop-step').style.display = 'none';
+  document.getElementById('form-step').style.display = 'flex';
+}
+
+function cancelCrop() { showFormStep(); }
+
+function initCrop() {
+  const img = document.getElementById('crop-img');
+  const w = img.offsetWidth, h = img.offsetHeight;
+  const s = Math.min(w, h) * 0.72;
+  cropState = { x: (w - s) / 2, y: (h - s) / 2, size: s };
+  updateCropOverlay();
+  setupCropDrag();
+}
+
+function updateCropOverlay() {
+  const img = document.getElementById('crop-img');
+  const { x, y, size } = cropState;
+  const circ = document.getElementById('crop-circle');
+  circ.style.cssText = `position:absolute;border:2.5px solid white;border-radius:50%;box-shadow:0 0 0 9999px rgba(0,0,0,.55);pointer-events:none;left:${x}px;top:${y}px;width:${size}px;height:${size}px;`;
+  document.getElementById('crop-overlay').style.display = 'none';
+}
+
+function setupCropDrag() {
+  const img = document.getElementById('crop-img');
+  let dragging = false, startX, startY, origX, origY;
+
+  function clamp() {
+    const w = img.offsetWidth, h = img.offsetHeight;
+    cropState.x = Math.max(0, Math.min(w - cropState.size, cropState.x));
+    cropState.y = Math.max(0, Math.min(h - cropState.size, cropState.y));
+  }
+
+  const onDown = e => {
+    dragging = true;
+    const pt = e.touches ? e.touches[0] : e;
+    startX = pt.clientX; startY = pt.clientY;
+    origX = cropState.x; origY = cropState.y;
+  };
+  const onMove = e => {
+    if (!dragging) return;
+    e.preventDefault();
+    const pt = e.touches ? e.touches[0] : e;
+    cropState.x = origX + (pt.clientX - startX);
+    cropState.y = origY + (pt.clientY - startY);
+    clamp(); updateCropOverlay();
+  };
+  const onUp = () => { dragging = false; };
+
+  const cont = document.getElementById('crop-container');
+  cont.addEventListener('mousedown',  onDown);
+  cont.addEventListener('touchstart', onDown, { passive: false });
+  window.addEventListener('mousemove',  onMove);
+  window.addEventListener('touchmove',  onMove, { passive: false });
+  window.addEventListener('mouseup',    onUp);
+  window.addEventListener('touchend',   onUp);
+}
+
+function confirmCrop() {
+  const img = document.getElementById('crop-img');
+  const scaleX = img.naturalWidth  / img.offsetWidth;
+  const scaleY = img.naturalHeight / img.offsetHeight;
+  const { x, y, size } = cropState;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 300;
+  const ctx = canvas.getContext('2d');
+  ctx.beginPath(); ctx.arc(150, 150, 150, 0, Math.PI * 2); ctx.clip();
+  ctx.drawImage(img, x * scaleX, y * scaleY, size * scaleX, size * scaleY, 0, 0, 300, 300);
+  pendingPhoto = canvas.toDataURL('image/jpeg', 0.82);
+
+  // Show preview
+  document.getElementById('photo-preview').innerHTML = `<img src="${pendingPhoto}" style="width:88px;height:88px;border-radius:50%;object-fit:cover"/>`;
+  document.getElementById('photo-hint').textContent = '✓ Photo prête';
+  document.getElementById('photo-hint').style.color = 'var(--green)';
+  showFormStep();
+  checkSaveReady();
+}
+
+// ── Tags ──────────────────────────────────────────────────────────────────
+function getTagList() { return [...new Set(people.flatMap(p => p.tags || []))]; }
+
+function renderTagPicker() {
+  const tags = getTagList();
+  const picker = document.getElementById('tag-picker');
+  picker.innerHTML = tags.map(t => `
+    <button class="tag ${selectedTags.includes(t) ? 'active' : ''}" onclick="toggleTag('${t}')">
+      ${selectedTags.includes(t) ? '✓ ' : ''}${t}
+    </button>`).join('') + `
+    <button class="tag" onclick="showNewTag()" style="border-style:dashed;color:var(--muted)">
+      <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+      Nouvelle
+    </button>`;
+}
+
+function toggleTag(t) {
+  selectedTags = selectedTags.includes(t) ? selectedTags.filter(x => x !== t) : [...selectedTags, t];
+  renderTagPicker();
+}
+
+function showNewTag() {
+  const row = document.getElementById('new-tag-row');
+  row.style.display = 'flex';
+  document.getElementById('new-tag-input').value = '';
+  setTimeout(() => document.getElementById('new-tag-input').focus(), 50);
+}
+
+function hideNewTag() { document.getElementById('new-tag-row').style.display = 'none'; }
+
+function createTag() {
+  const val = document.getElementById('new-tag-input').value.trim();
+  if (!val) return;
+  if (!selectedTags.includes(val)) selectedTags.push(val);
+  hideNewTag();
+  renderTagPicker();
+}
+
+// ── Save ──────────────────────────────────────────────────────────────────
+function savePerson() {
+  const firstName = document.getElementById('inp-firstname').value.trim();
+  const lastName  = document.getElementById('inp-lastname').value.trim();
+  if (!firstName || !lastName || !pendingPhoto) return;
+
+  const person = {
+    id:            crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
+    firstName, lastName,
+    jobTitle:      document.getElementById('inp-job').value.trim(),
+    company:       document.getElementById('inp-company').value.trim(),
+    tags:          [...selectedTags],
+    photo:         pendingPhoto,
+    score:         0,
+    nextReview:    Date.now(),
+    correctCount:  0,
+    incorrectCount: 0,
+    createdAt:     Date.now(),
+  };
+
+  people.unshift(person);
+  persist();
+  closeAddModal();
+  renderHome();
+}
+
+// ── Delete ────────────────────────────────────────────────────────────────
+function openDeleteModal(id) {
+  const p = people.find(x => x.id === id);
+  if (!p) return;
+  pendingDeleteId = id;
+  document.getElementById('del-photo').src  = p.photo;
+  document.getElementById('del-name').textContent = `${p.firstName} ${p.lastName}`;
+  document.getElementById('delete-modal').classList.add('open');
+}
+
+function closeDeleteModal() { document.getElementById('delete-modal').classList.remove('open'); }
+
+function confirmDelete() {
+  people = people.filter(p => p.id !== pendingDeleteId);
+  persist();
+  closeDeleteModal();
+  renderHome();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  QUIZ ENGINE
+// ═══════════════════════════════════════════════════════════════════════════
+const MODES = { FACE_TO_NAME: 'ftn', NAME_TO_FACE: 'ntf', COMPANY_TO_FACE: 'ctf' };
+const DIFFS = {
+  NORMAL: { label: 'Normal',    emoji: '🟢', n: 3, nearMiss: false },
+  HARD:   { label: 'Difficile', emoji: '🟠', n: 6, nearMiss: false },
+  EXPERT: { label: 'Expert',    emoji: '🔴', n: 6, nearMiss: true  },
+};
+
+let qsActiveTag  = 'all';
+let qsMode       = MODES.FACE_TO_NAME;
+let qsDiff       = DIFFS.NORMAL;
+let quizPeople   = [];   // playlist subset
+let allPeople    = [];   // full set (for distractors)
+let quizAnswered = false;
+let quizStreak   = 0;
+let quizStats    = { correct: 0, total: 0 };
+let currentQ     = null;
+let feedbackTimer = null;
+
+function weightedSample(arr, n) {
+  if (arr.length <= n) return [...arr];
+  const now = Date.now();
+  const pool = arr.map(p => ({ p, w: (101 - (p.score||0)) + Math.max(0, now - (p.nextReview||0)) / 3600000 }));
+  const out = [];
+  const rem = [...pool];
+  for (let i = 0; i < n && rem.length; i++) {
+    const tot = rem.reduce((s, x) => s + x.w, 0);
+    let r = Math.random() * tot, idx = 0;
+    for (; idx < rem.length - 1; idx++) { r -= rem[idx].w; if (r <= 0) break; }
+    out.push(rem[idx].p); rem.splice(idx, 1);
+  }
+  return out;
+}
+
+function shuffle(a) {
+  const b = [...a];
+  for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i+1)); [b[i],b[j]]=[b[j],b[i]]; }
+  return b;
+}
+
+function mutateName(name) {
+  const out = new Set();
+  for (let i = 0; i < name.length - 1; i++) {
+    const a = [...name]; [a[i],a[i+1]]=[a[i+1],a[i]]; out.add(a.join(''));
+  }
+  'aeiouyAEIOUY'.split('').forEach(v => {
+    for (let i = 0; i < name.length; i++) {
+      if ('aeiouyAEIOUY'.includes(name[i]) && v !== name[i])
+        out.add(name.slice(0,i) + v + name.slice(i+1));
+    }
+  });
+  const di = Math.floor(Math.random() * name.length);
+  out.add(name.slice(0,di) + name[di] + name.slice(di));
+  return [...out];
+}
+
+function buildQuestion() {
+  const pool = allPeople.length > quizPeople.length ? allPeople : quizPeople;
+  const [subj] = weightedSample(quizPeople, 1);
+  const { n, nearMiss } = qsDiff;
+
+  let choices;
+  if (nearMiss && qsMode === MODES.FACE_TO_NAME) {
+    const correct = subj.firstName + ' ' + subj.lastName;
+    const dists = shuffle([...new Set([
+      ...mutateName(subj.firstName).map(m => m + ' ' + subj.lastName),
+      ...mutateName(subj.lastName).map(m  => subj.firstName + ' ' + m),
+      ...pool.filter(p => p.id !== subj.id).map(p => p.firstName + ' ' + p.lastName),
+    ])]).filter(x => x !== correct).slice(0, n - 1);
+    while (dists.length < n - 1) dists.push(subj.firstName.slice(0,-1) + 'x ' + subj.lastName);
+    choices = shuffle([correct, ...dists]).map((label, i) => ({ id: i, label, isCorrect: label === correct }));
+  } else if (qsMode === MODES.FACE_TO_NAME) {
+    const others = weightedSample(pool.filter(p => p.id !== subj.id), n - 1);
+    choices = shuffle([subj, ...others]).map(p => ({ id: p.id, label: p.firstName+' '+p.lastName, isCorrect: p.id === subj.id, photo: p.photo }));
+  } else {
+    const others = weightedSample(pool.filter(p => p.id !== subj.id), n - 1);
+    choices = shuffle([subj, ...others]).map(p => ({ id: p.id, photo: p.photo, label: p.firstName+' '+p.lastName, isCorrect: p.id === subj.id }));
+  }
+
+  return { subj, choices };
+}
+
+// ── Setup render ──────────────────────────────────────────────────────────
+function renderQuizSetup() {
+  const allTags = getTagList();
+
+  // Count
+  const filtered = qsActiveTag === 'all' ? people : people.filter(p => (p.tags||[]).includes(qsActiveTag));
+  document.getElementById('qs-count').innerHTML = `
+    <div style="width:52px;height:52px;border-radius:14px;background:rgba(14,165,233,.1);display:flex;align-items:center;justify-content:center;font-family:Syne,sans-serif;font-size:22px;font-weight:800;color:#0ea5e9;flex-shrink:0">${filtered.length}</div>
+    <div><p style="font-weight:700;color:var(--text)">${filtered.length} personne${filtered.length!==1?'s':''}</p><p style="font-size:13px;color:var(--muted);margin-top:2px">sélectionnées</p></div>`;
+
+  // Tags
+  const tagBar = document.getElementById('qs-tag-bar');
+  tagBar.innerHTML = ['all', ...allTags].map(t => `
+    <button class="tag ${qsActiveTag===t?'active':''}" onclick="qsActiveTag='${t}';renderQuizSetup()">
+      ${t==='all'?'✦ Tous':t}
+    </button>`).join('');
+
+  // Modes
+  const modeOpts = [
+    { k: MODES.FACE_TO_NAME,    icon: '👤', title: 'Visage → Nom',              desc: 'Voir la photo, trouver le nom' },
+    { k: MODES.NAME_TO_FACE,    icon: '🏷️', title: 'Nom → Visage',              desc: 'Voir le nom, trouver la photo' },
+    { k: MODES.COMPANY_TO_FACE, icon: '🏢', title: 'Nom + Entreprise → Visage', desc: 'Plus de contexte, trouver la photo' },
+  ];
+  document.getElementById('qs-modes').innerHTML = modeOpts.map(({ k, icon, title, desc }) => `
+    <button onclick="qsMode='${k}';renderQuizSetup()" style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:18px;text-align:left;width:100%;transition:all .15s;
+      background:${qsMode===k?'rgba(14,165,233,.07)':'var(--surface)'};
+      border:1px solid ${qsMode===k?'rgba(14,165,233,.35)':'var(--border)'}">
+      <span style="font-size:24px">${icon}</span>
+      <div style="flex:1"><p style="font-weight:700;font-size:14px;color:var(--text)">${title}</p><p style="font-size:12px;color:var(--muted);margin-top:2px">${desc}</p></div>
+      ${qsMode===k?'<div style="width:8px;height:8px;border-radius:50%;background:#0ea5e9;box-shadow:0 0 8px #0ea5e9"></div>':''}
+    </button>`).join('');
+
+  // Diffs
+  document.getElementById('qs-diffs').innerHTML = Object.entries(DIFFS).map(([k, v]) => `
+    <button onclick="qsDiff=DIFFS['${k}'];renderQuizSetup()" style="padding:14px 8px;border-radius:18px;text-align:center;transition:all .15s;
+      background:${qsDiff===v?'rgba(14,165,233,.07)':'var(--surface)'};
+      border:1px solid ${qsDiff===v?'rgba(14,165,233,.35)':'var(--border)'}">
+      <div style="font-size:22px;margin-bottom:5px">${v.emoji}</div>
+      <div style="font-size:13px;font-weight:700;color:var(--text)">${v.label}</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px">${v.n} options</div>
+      ${v.nearMiss?'<div style="font-size:10px;color:var(--amber);margin-top:3px">Pièges</div>':''}
+    </button>`).join('');
+
+  document.getElementById('qs-start-btn').disabled = filtered.length < 2;
+}
+
+function startQuiz() {
+  allPeople   = [...people];
+  quizPeople  = qsActiveTag === 'all' ? [...people] : people.filter(p => (p.tags||[]).includes(qsActiveTag));
+  quizStats   = { correct: 0, total: 0 };
+  quizStreak  = 0;
+  showScreen('quiz-play');
+  nextQuestion();
+}
+
+// ── Play ──────────────────────────────────────────────────────────────────
+function nextQuestion() {
+  quizAnswered = false;
+  currentQ = buildQuestion();
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const { subj, choices } = currentQ;
+  const isFTN = qsMode === MODES.FACE_TO_NAME;
+  const area  = document.getElementById('qp-question');
+
+  // Update top bar
+  document.getElementById('qp-score-pct').textContent = Math.round(subj.score||0) + '%';
+  document.getElementById('qp-prog-fill').style.width  = (subj.score||0) + '%';
+
+  let promptHTML = '';
+  if (isFTN) {
+    promptHTML = `
+      <div style="display:flex;flex-direction:column;align-items:center;gap:16px">
+        <div style="position:relative">
+          <div style="width:148px;height:148px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 4px rgba(14,165,233,.12),0 24px 60px rgba(0,0,0,.6)">
+            <img src="${subj.photo}" style="width:100%;height:100%;object-fit:cover"/>
+          </div>
+          <div style="position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);padding:3px 12px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap;background:#040d18;border:1px solid rgba(255,255,255,.09);color:var(--muted)">
+            ${qsDiff.emoji} ${qsDiff.label}
+          </div>
+        </div>
+        <p style="font-size:14px;color:var(--muted);margin-top:6px">Qui est cette personne ?</p>
+      </div>`;
+  } else {
+    promptHTML = `
+      <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px">
+        <p style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#0f2540">Trouvez le visage de</p>
+        <h2 style="font-size:28px;font-weight:800;letter-spacing:-.04em;color:white;line-height:1.1">${subj.firstName} ${subj.lastName}</h2>
+        ${qsMode === MODES.COMPANY_TO_FACE && (subj.jobTitle || subj.company) ? `
+        <div style="display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:99px;background:rgba(14,165,233,.07);border:1px solid rgba(14,165,233,.18)">
+          ${subj.jobTitle ? `<span style="font-size:13px;color:var(--muted)">${subj.jobTitle}</span>` : ''}
+          ${subj.jobTitle && subj.company ? `<span style="color:#0f2540">·</span>` : ''}
+          ${subj.company  ? `<span style="font-size:13px;font-weight:700;color:#38bdf8">${subj.company}</span>` : ''}
+        </div>` : ''}
+      </div>`;
+  }
+
+  let choicesHTML = '';
+  if (isFTN) {
+    const cols = choices.length > 3 ? 2 : 1;
+    choicesHTML = `<div style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:10px;width:100%;max-width:380px">
+      ${choices.map((c, i) => `
+        <button class="choice-btn" id="choice-${i}" onclick="handleAnswer(${i})" data-correct="${c.isCorrect}">
+          ${c.label}
+        </button>`).join('')}
+    </div>`;
+  } else {
+    const cols = choices.length > 3 ? 3 : 3;
+    choicesHTML = `<div style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:10px;width:100%;max-width:380px">
+      ${choices.map((c, i) => `
+        <button class="photo-choice" id="choice-${i}" onclick="handleAnswer(${i})" data-correct="${c.isCorrect}">
+          <img src="${c.photo}" style="width:100%;height:100%;object-fit:cover"/>
+        </button>`).join('')}
+    </div>`;
+  }
+
+  area.innerHTML = `<div class="fade-up" style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%">
+    ${promptHTML}
+    ${choicesHTML}
+  </div>`;
+}
+
+function handleAnswer(idx) {
+  if (quizAnswered) return;
+  quizAnswered = true;
+
+  const choice  = currentQ.choices[idx];
+  const correct = choice.isCorrect;
+  const subj    = currentQ.subj;
+  const isFTN   = qsMode === MODES.FACE_TO_NAME;
+
+  quizStats.total++;
+  if (correct) { quizStats.correct++; quizStreak++; }
+  else { quizStreak = 0; }
+
+  // Update score display
+  document.getElementById('qp-correct').textContent = quizStats.correct;
+  document.getElementById('qp-total').textContent   = quizStats.total;
+  const pct = Math.round(quizStats.correct / quizStats.total * 100);
+  document.getElementById('qp-pct').textContent = `(${pct}%)`;
+  if (quizStreak >= 2) {
+    const el = document.getElementById('qp-streak');
+    el.textContent = `🔥 ${quizStreak}`;
+    el.style.display = 'block';
+  } else {
+    document.getElementById('qp-streak').style.display = 'none';
+  }
+
+  // Visual feedback on buttons
+  currentQ.choices.forEach((c, i) => {
+    const btn = document.getElementById('choice-' + i);
+    if (!btn) return;
+    if (c.isCorrect)      btn.classList.add('correct');
+    else if (i === idx)   btn.classList.add('wrong');
+    else                  btn.classList.add('dimmed');
+    btn.disabled = true;
+  });
+
+  // Update spaced repetition score
+  const newScore = correct ? Math.min(100, (subj.score||0) + 10) : Math.max(0, (subj.score||0) - 15);
+  const hours = 0.5 * Math.pow(1.06, newScore);
+  const nextReview = Date.now() + hours * 3600000;
+
+  const pi = people.findIndex(p => p.id === subj.id);
+  if (pi !== -1) {
+    people[pi].score        = newScore;
+    people[pi].nextReview   = nextReview;
+    people[pi].correctCount   = (people[pi].correctCount  ||0) + (correct ? 1 : 0);
+    people[pi].incorrectCount = (people[pi].incorrectCount||0) + (correct ? 0 : 1);
+    persist();
+    // Also update in quizPeople
+    const qi = quizPeople.findIndex(p => p.id === subj.id);
+    if (qi !== -1) quizPeople[qi] = { ...people[pi] };
+  }
+
+  // ── Feedback popup ────────────────────────────────────────────────────
+  showFeedbackPopup(correct, subj);
+
+  // Next question after delay
+  clearTimeout(feedbackTimer);
+  feedbackTimer = setTimeout(() => {
+    hideFeedbackPopup();
+    nextQuestion();
+  }, correct ? 1600 : 2200);
+}
+
+function showFeedbackPopup(correct, subj) {
+  const pop  = document.getElementById('feedback-popup');
+  const icon = document.getElementById('fb-icon');
+  const name = document.getElementById('fb-name');
+  const sub  = document.getElementById('fb-sub');
+  const photo = document.getElementById('fb-photo');
+
+  pop.className = correct ? 'show correct' : 'show wrong';
+
+  if (correct) {
+    icon.textContent = '✓';
+    icon.style.color = '#22c55e';
+    name.textContent = 'Correct !';
+    name.style.color = '#86efac';
+    sub.textContent  = subj.firstName + ' ' + subj.lastName;
+    photo.src = subj.photo;
+    photo.style.opacity = '1';
+  } else {
+    icon.textContent = '✗';
+    icon.style.color = '#ef4444';
+    name.textContent  = subj.firstName + ' ' + subj.lastName;
+    name.style.color  = '#fca5a5';
+    sub.textContent   = [subj.jobTitle, subj.company].filter(Boolean).join(' · ') || 'Bonne réponse';
+    photo.src = subj.photo;
+    photo.style.opacity = '1';
+  }
+}
+
+function hideFeedbackPopup() {
+  document.getElementById('feedback-popup').className = '';
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  SETTINGS
+// ═══════════════════════════════════════════════════════════════════════════
+function renderSettings() {
+  const totalCorrect   = people.reduce((s, p) => s + (p.correctCount  ||0), 0);
+  const totalIncorrect = people.reduce((s, p) => s + (p.incorrectCount||0), 0);
+  const totalSessions  = totalCorrect + totalIncorrect;
+  const avgScore       = people.length ? Math.round(people.reduce((s,p) => s+(p.score||0), 0) / people.length) : 0;
+
+  document.getElementById('settings-stats').innerHTML = [
+    { l: 'Contacts',         v: people.length },
+    { l: 'Score moyen',      v: avgScore + '%' },
+    { l: 'Réponses totales', v: totalSessions },
+    { l: '% Correct',        v: totalSessions ? Math.round(totalCorrect/totalSessions*100)+'%' : '—' },
+  ].map(({ l, v }) => `
+    <div style="background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:14px;padding:12px;text-align:center">
+      <div style="font-family:Syne,sans-serif;font-size:18px;font-weight:800;color:var(--text)">${v}</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:3px">${l}</div>
+    </div>`).join('');
+}
+
+// ── File System Access API (Mac/Chrome) ──────────────────────────────────
+// Persisted across sessions via IndexedDB so the user only links once
+const FS_DB_KEY = 'cognito_filehandle';
+let linkedFileHandle = null;   // FileSystemFileHandle once linked
+
+// Store / retrieve the file handle in IndexedDB (survives page reload)
+async function storeHandle(handle) {
+  return new Promise((res, rej) => {
+    const req = indexedDB.open('cognito_fs', 1);
+    req.onupgradeneeded = e => e.target.result.createObjectStore('handles');
+    req.onsuccess = e => {
+      const tx = e.target.result.transaction('handles', 'readwrite');
+      tx.objectStore('handles').put(handle, 'main');
+      tx.oncomplete = res;
+      tx.onerror = rej;
+    };
+    req.onerror = rej;
+  });
+}
+
+async function retrieveHandle() {
+  return new Promise((res) => {
+    const req = indexedDB.open('cognito_fs', 1);
+    req.onupgradeneeded = e => e.target.result.createObjectStore('handles');
+    req.onsuccess = e => {
+      const tx = e.target.result.transaction('handles', 'readonly');
+      const get = tx.objectStore('handles').get('main');
+      get.onsuccess = () => res(get.result || null);
+      get.onerror   = () => res(null);
+    };
+    req.onerror = () => res(null);
+  });
+}
+
+async function clearHandle() {
+  return new Promise((res) => {
+    const req = indexedDB.open('cognito_fs', 1);
+    req.onsuccess = e => {
+      const tx = e.target.result.transaction('handles', 'readwrite');
+      tx.objectStore('handles').delete('main');
+      tx.oncomplete = res;
+    };
+    req.onerror = res;
+  });
+}
+
+const fsaSupported = ('showSaveFilePicker' in window || 'showOpenFilePicker' in window);
+
+async function initSyncUI() {
+  if (!fsaSupported) {
+    document.getElementById('mac-sync-zone').style.display = 'none';
+    return;
+  }
+  linkedFileHandle = await retrieveHandle();
+  if (linkedFileHandle) {
+    // Verify permission is still valid
+    try {
+      const perm = await linkedFileHandle.queryPermission({ mode: 'readwrite' });
+      if (perm === 'denied') { linkedFileHandle = null; await clearHandle(); }
+    } catch { linkedFileHandle = null; await clearHandle(); }
+  }
+  updateSyncUI();
+}
+
+function updateSyncUI() {
+  if (!fsaSupported) return;
+  const noFile  = document.getElementById('mac-no-file');
+  const hasFile = document.getElementById('mac-has-file');
+  const dot     = document.getElementById('sync-dot');
+  const label   = document.getElementById('sync-file-label');
+
+  if (linkedFileHandle) {
+    noFile.style.display  = 'none';
+    hasFile.style.display = 'flex';
+    dot.style.background  = '#22c55e';
+    dot.style.boxShadow   = '0 0 6px #22c55e';
+    label.textContent     = '🔗 ' + linkedFileHandle.name;
+    label.style.color     = '#86efac';
+  } else {
+    noFile.style.display  = 'flex';
+    hasFile.style.display = 'none';
+    dot.style.background  = '#334155';
+    dot.style.boxShadow   = 'none';
+    label.textContent     = 'Aucun fichier lié';
+    label.style.color     = 'var(--muted)';
+  }
+}
+
+async function macLinkFile() {
+  try {
+    // Try to open existing file or create new one
+    const [handle] = await window.showOpenFilePicker({
+      id: 'cognito',
+      startIn: 'documents',
+      types: [{ description: 'Cognito JSON', accept: { 'application/json': ['.json'] } }],
+      excludeAcceptAllOption: false,
+    }).catch(async () => {
+      // If no file exists yet, show save picker to create it
+      const h = await window.showSaveFilePicker({
+        id: 'cognito',
+        startIn: 'documents',
+        suggestedName: 'cognito-data.json',
+        types: [{ description: 'Cognito JSON', accept: { 'application/json': ['.json'] } }],
+      });
+      return [h];
+    });
+
+    // Request readwrite permission
+    const perm = await handle.requestPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') { showSyncMsg('Permission refusée', true); return; }
+
+    linkedFileHandle = handle;
+    await storeHandle(handle);
+    updateSyncUI();
+    showSyncMsg('✓ Fichier lié : ' + handle.name);
+
+    // Auto-save immediately
+    await macSave(true);
+  } catch (e) {
+    if (e.name !== 'AbortError') showSyncMsg('Erreur : ' + e.message, true);
+  }
+}
+
+async function macSave(silent = false) {
+  if (!linkedFileHandle) { macLinkFile(); return; }
+  try {
+    const perm = await linkedFileHandle.requestPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') { showSyncMsg('Permission refusée', true); return; }
+
+    const json = buildExportJSON();
+    const writable = await linkedFileHandle.createWritable();
+    await writable.write(json);
+    await writable.close();
+    if (!silent) showSyncMsg('✓ Sauvegardé dans ' + linkedFileHandle.name);
+  } catch (e) {
+    showSyncMsg('Erreur sauvegarde : ' + e.message, true);
+  }
+}
+
+async function macLoad() {
+  if (!linkedFileHandle) { macLinkFile(); return; }
+  try {
+    const perm = await linkedFileHandle.requestPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') { showSyncMsg('Permission refusée', true); return; }
+
+    const file = await linkedFileHandle.getFile();
+    const text = await file.text();
+    parseAndImport(text);
+  } catch (e) {
+    showSyncMsg('Erreur chargement : ' + e.message, true);
+  }
+}
+
+async function macUnlink() {
+  linkedFileHandle = null;
+  await clearHandle();
+  updateSyncUI();
+}
+
+// ── Fallback (iPhone + any browser without FSA) ───────────────────────────
+function exportFallback() {
+  const json = buildExportJSON();
+  const blob = new Blob([json], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = `cognito-data.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showSyncMsg('✓ Enregistrez dans iCloud Drive → Cognito');
+}
+
+// ── Shared helpers ────────────────────────────────────────────────────────
+function buildExportJSON() {
+  return JSON.stringify({ people, savedAt: new Date().toISOString(), version: 2 }, null, 2);
+}
+
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => parseAndImport(ev.target.result);
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+function parseAndImport(text) {
+  try {
+    const data = JSON.parse(text);
+    if (!data.people || !Array.isArray(data.people)) throw new Error('Format invalide');
+    people = data.people;
+    persist();
+    renderSettings();
+    showSyncMsg(`✓ ${people.length} contacts chargés`);
+  } catch (err) {
+    showSyncMsg('Erreur : ' + err.message, true);
+  }
+}
+
+function showSyncMsg(msg, isError = false) {
+  const s = document.getElementById('sync-status');
+  s.style.display    = 'block';
+  s.textContent      = msg;
+  s.style.color      = isError ? 'var(--red)' : 'var(--green)';
+  s.style.background = isError ? 'rgba(239,68,68,.07)' : 'rgba(34,197,94,.07)';
+  clearTimeout(showSyncMsg._t);
+  showSyncMsg._t = setTimeout(() => s.style.display = 'none', 5000);
+}
+
+// Auto-save to linked file whenever data changes (Mac only, silent background)
+function persist() {
+  _persistLocal();
+  if (linkedFileHandle && fsaSupported) macSave(true);
+}
+
+function resetAll() {
+  if (!confirm('Effacer TOUTES les données ? Cette action est irréversible.')) return;
+  people = [];
+  persist();
+  renderHome();
+  renderSettings();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════════════════════
+renderHome();
+initSyncUI();
+</script>
+</body>
+</html>
